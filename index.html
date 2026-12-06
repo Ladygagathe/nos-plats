@@ -90,6 +90,7 @@ textarea.f{min-height:96px;resize:vertical}
 var PRESETS=["Rapide","Réconfort","Léger","Végé","Fête","Pas cher","Pâtes","Viande","Poisson","Dessert"];
 var EMOJI=["🍝","🍕","🥘","🍜","🥗","🍛","🌮","🍲","🥞","🍣"];
 var SIDES=["Frites","Semoule","Riz","Pâtes","Pommes de terre","Purée","Salade","Légumes","Pain"];
+var GROUPS=[["Féculents",["Frites","Riz","Semoule","Pâtes","Pommes de terre","Purée","Pain"]],["Légumes & fruits",["Haricots verts","Salade","Tomates","Carottes","Courgettes","Brocolis","Ratatouille","Poivrons"]],["Condiments & sauces",["Harissa","Mayonnaise","Ketchup","Moutarde","Sauce blanche","Citron","Sauce tomate"]]];
 var plats=[], filt={q:"",tag:""}, col=null, mode="local", lastRand=null;
 
 function el(t,a){var e=document.createElement(t);a=a||{};for(var k in a){if(k==="class")e.className=a[k];else if(k==="text")e.textContent=a[k];else if(k.slice(0,2)==="on")e.addEventListener(k.slice(2),a[k]);else e.setAttribute(k,a[k]);}
@@ -197,16 +198,30 @@ function form(p){
   drawTags();
   var custom=el("input",{class:"f",placeholder:"Autre étiquette + Entrée"});
   custom.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();var v=custom.value.trim().slice(0,20);if(v){if(all.indexOf(v)<0)all.push(v);if(tags.indexOf(v)<0)tags.push(v);custom.value="";drawTags();}}});
-  var sg=el("div",{class:"tags"});
-  var allS=SIDES.concat(sides.filter(function(t){return SIDES.indexOf(t)<0}));
-  function drawSides(){sg.replaceChildren();allS.forEach(function(t){sg.appendChild(el("button",{type:"button",class:"chip"+(sides.indexOf(t)>=0?" on":""),text:t,onclick:function(){var i=sides.indexOf(t);if(i>=0)sides.splice(i,1);else sides.push(t);drawSides();}}))});}
+  var cur=[];
+  var sg=el("div"),sl=el("div",{class:"tags"});
+  var gItems=GROUPS.map(function(g){return g[1].slice()});
+  function isOn(g,t){return cur.some(function(c){return c.g===g&&c.t===t})}
+  function toggle(g,t){var i=cur.findIndex(function(c){return c.g===g&&c.t===t});if(i>=0)cur.splice(i,1);else cur.push({g:g,t:t});drawSides();}
+  var gInputs=GROUPS.map(function(g,gi){var inp=el("input",{class:"f",placeholder:"Autre\u2026 + Entr\u00e9e",style:"padding:8px 12px;font-size:14px"});
+    inp.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();var v=inp.value.trim().slice(0,24);if(v){if(gItems[gi].indexOf(v)<0)gItems[gi].push(v);if(!isOn(gi,v))cur.push({g:gi,t:v});inp.value="";drawSides();}}});return inp;});
+  function drawSides(){
+    sg.replaceChildren();
+    GROUPS.forEach(function(g,gi){
+      var row=el("div",{class:"tags"});
+      gItems[gi].forEach(function(t){row.appendChild(el("button",{type:"button",class:"chip"+(isOn(gi,t)?" on":""),text:t,onclick:function(){toggle(gi,t)}}))});
+      sg.appendChild(el("label",{text:g[0]}));sg.appendChild(row);sg.appendChild(gInputs[gi]);
+    });
+    sl.replaceChildren();sides.forEach(function(s,i){sl.appendChild(el("button",{type:"button",class:"tag side",text:s+" \u2715",onclick:function(){sides.splice(i,1);drawSides();}}))});
+    addBtn.style.opacity=cur.length?1:.45;
+  }
+  var addBtn=el("button",{type:"button",class:"btn alt",style:"width:100%;margin-top:8px",text:"\u2795 Ajouter cette combinaison",onclick:function(){addCombo()}});
+  function addCombo(){if(!cur.length)return;var base=[],cond=[];GROUPS.forEach(function(g,gi){cur.forEach(function(c){if(c.g===gi)(gi===2?cond:base).push(c.t)})});var v=base.join(" + ");if(cond.length)v+=(v?" \u00b7 ":"")+cond.join(", ");if(sides.indexOf(v)<0)sides.push(v);cur=[];drawSides();}
   drawSides();
-  var customSide=el("input",{class:"f",placeholder:"Autre accompagnement + Entr\u00e9e"});
-  customSide.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();var v=customSide.value.trim().slice(0,24);if(v){if(allS.indexOf(v)<0)allS.push(v);if(sides.indexOf(v)<0)sides.push(v);customSide.value="";drawSides();}}});
-  var pad=el("div",{class:"pad"},el("h2",{text:isNew?"Nouveau plat":"Modifier le plat"}),pick,el("label",{text:"Nom du plat"}),name,el("label",{text:"Étiquettes"}),tg,custom,el("label",{text:"Accompagnements possibles"}),sg,customSide,el("label",{text:"Temps"}),time,el("label",{text:"Notes"}),notes,el("label",{text:"Lien de la recette"}),link);
+  var pad=el("div",{class:"pad"},el("h2",{text:isNew?"Nouveau plat":"Modifier le plat"}),pick,el("label",{text:"Nom du plat"}),name,el("label",{text:"Étiquettes"}),tg,custom,el("label",{text:"Accompagnements possibles (une ou plusieurs combinaisons)"}),el("div",{class:"note",style:"padding:0 0 6px;text-align:left",text:"Choisis les ingrédients d'une même assiette (féculent, légumes ou fruits, condiments), puis « Ajouter cette combinaison ». Refais-le pour chaque version."}),sg,addBtn,sl,el("label",{text:"Temps"}),time,el("label",{text:"Notes"}),notes,el("label",{text:"Lien de la recette"}),link);
   var row=el("div",{class:"row"});
   row.appendChild(el("button",{class:"btn",text:"Enregistrer",onclick:async function(){
-    var n=name.value.trim();if(!n){toast("Donne un nom au plat");return;}
+    addCombo();var n=name.value.trim();if(!n){toast("Donne un nom au plat");return;}
     var l=link.value.trim();if(l&&!/^https:\/\//i.test(l)){toast("Le lien doit commencer par https://");return;}
     var o={id:p.id,name:n,tags:tags,sides:sides,time:time.value.trim(),notes:notes.value.trim(),link:l,fav:p.fav,photo:photo||"",createdAt:p.createdAt};
     await save(o);closeSheet();toast(isNew?"Plat ajouté 🎉":"Modifié");}}));
