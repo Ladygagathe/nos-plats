@@ -56,6 +56,7 @@ h1 span{color:var(--acc)}
 .pad h2{margin:0 0 6px;font-size:24px;letter-spacing:-.01em}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .tag{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:13px;color:var(--mute)}
+.tag.side{border-color:var(--acc);color:var(--acc)}
 .notes{white-space:pre-wrap;line-height:1.5;margin:12px 0}
 .row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
 .row .btn{flex:1;min-width:120px}
@@ -88,6 +89,7 @@ textarea.f{min-height:96px;resize:vertical}
 (function(){
 var PRESETS=["Rapide","Réconfort","Léger","Végé","Fête","Pas cher","Pâtes","Viande","Poisson","Dessert"];
 var EMOJI=["🍝","🍕","🥘","🍜","🥗","🍛","🌮","🍲","🥞","🍣"];
+var SIDES=["Frites","Semoule","Riz","Pâtes","Pommes de terre","Purée","Salade","Légumes","Pain"];
 var plats=[], filt={q:"",tag:""}, col=null, mode="local", lastRand=null;
 
 function el(t,a){var e=document.createElement(t);a=a||{};for(var k in a){if(k==="class")e.className=a[k];else if(k==="text")e.textContent=a[k];else if(k.slice(0,2)==="on")e.addEventListener(k.slice(2),a[k]);else e.setAttribute(k,a[k]);}
@@ -138,7 +140,7 @@ function filtered(){var q=filt.q.trim().toLowerCase();
   return plats.filter(function(p){
     if(filt.tag==="❤")return p.fav;
     if(filt.tag&&(p.tags||[]).indexOf(filt.tag)<0)return false;
-    if(q&&(p.name+" "+(p.tags||[]).join(" ")+" "+(p.notes||"")).toLowerCase().indexOf(q)<0)return false;
+    if(q&&(p.name+" "+(p.tags||[]).join(" ")+" "+(p.sides||[]).join(" ")+" "+(p.notes||"")).toLowerCase().indexOf(q)<0)return false;
     return true;}).sort(function(a,b){return (b.createdAt||0)-(a.createdAt||0)});}
 function render(){
   var ch=$("#chips");ch.replaceChildren();
@@ -159,23 +161,28 @@ function openSheet(nodes){var s=$("#sheet");s.replaceChildren.apply(s,nodes);$("
 function closeSheet(){$("#ov").classList.remove("open");}
 $("#ov").addEventListener("click",function(e){if(e.target.id==="ov")closeSheet()});
 
-function detail(p,fromRand){
+function detail(p,fromRand,side){
   var hero=p.photo?el("img",{class:"hero",src:p.photo,alt:p.name}):el("div",{class:"hero none",text:emo(p)});
-  var tg=el("div",{class:"tags"});(p.tags||[]).forEach(function(t){tg.appendChild(el("span",{class:"tag",text:t}))});if(p.time)tg.appendChild(el("span",{class:"tag",text:"⏱ "+p.time}));
-  var pad=el("div",{class:"pad"},el("h2",{text:p.name}),tg);
+  var tg=el("div",{class:"tags"});(p.tags||[]).forEach(function(t){tg.appendChild(el("span",{class:"tag",text:t}))});if(p.time)tg.appendChild(el("span",{class:"tag",text:"\u23f1 "+p.time}));
+  var pad=el("div",{class:"pad"},el("h2",{text:side?p.name+" + "+side:p.name}),tg);
+  var sd=p.sides||[];
+  if(sd.length){var sr=el("div",{class:"tags"},el("span",{class:"tag",text:"Avec :"}));sd.forEach(function(x){sr.appendChild(el("span",{class:"tag side",text:x}))});pad.appendChild(sr);}
   if(p.notes)pad.appendChild(el("div",{class:"notes",text:p.notes}));
-  if(p.link&&/^https:\/\//i.test(p.link))pad.appendChild(el("div",{},el("a",{class:"lnk",href:p.link,target:"_blank",rel:"noopener",text:"Voir la recette ↗"})));
+  if(p.link&&/^https:\/\//i.test(p.link))pad.appendChild(el("div",{},el("a",{class:"lnk",href:p.link,target:"_blank",rel:"noopener",text:"Voir la recette \u2197"})));
   var row=el("div",{class:"row"});
-  row.appendChild(el("button",{class:"btn alt",text:p.fav?"❤️ Coup de cœur":"🤍 Coup de cœur",onclick:async function(){var q=Object.assign({},p,{fav:!p.fav});await save(q);detail(q,fromRand)}}));
+  row.appendChild(el("button",{class:"btn alt",text:p.fav?"\u2764\ufe0f Coup de c\u0153ur":"\ud83e\udd0d Coup de c\u0153ur",onclick:async function(){var q=Object.assign({},p,{fav:!p.fav});await save(q);detail(q,fromRand,side)}}));
   row.appendChild(el("button",{class:"btn alt",text:"Modifier",onclick:function(){form(p)}}));
-  if(fromRand)row.appendChild(el("button",{class:"btn",text:"🎲 Autre idée",onclick:function(){random()}}));
+  if(fromRand){
+    row.appendChild(el("button",{class:"btn",text:"\ud83c\udfb2 Autre id\u00e9e",onclick:function(){random()}}));
+    if(sd.length>1)row.appendChild(el("button",{class:"btn alt",text:"\ud83d\udd00 Autre accompagnement",onclick:function(){var o=sd.filter(function(x){return x!==side});detail(p,true,o[Math.floor(Math.random()*o.length)])}}));
+  }
   row.appendChild(el("button",{class:"btn alt",text:"Fermer",onclick:closeSheet}));
   pad.appendChild(row);openSheet([hero,pad]);
 }
 
 function form(p){
   var isNew=!p;p=Object.assign({id:uid(),name:"",tags:[],time:"",notes:"",link:"",fav:false,photo:"",createdAt:Date.now()},p||{});
-  var tags=(p.tags||[]).slice(),photo=p.photo;
+  var tags=(p.tags||[]).slice(),sides=(p.sides||[]).slice(),photo=p.photo;
   var pick=el("label",{class:"pick"});
   function showPick(){pick.replaceChildren();if(photo)pick.appendChild(el("img",{src:photo,alt:""}));else pick.appendChild(document.createTextNode("📷 Ajouter une photo\n(appareil photo ou galerie)"));
     var inp=el("input",{type:"file",accept:"image/*"});inp.addEventListener("change",async function(){var f=inp.files&&inp.files[0];if(!f)return;try{photo=await shrink(f);}catch(e){toast("Photo illisible");}showPick();});pick.appendChild(inp);}
@@ -190,12 +197,18 @@ function form(p){
   drawTags();
   var custom=el("input",{class:"f",placeholder:"Autre étiquette + Entrée"});
   custom.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();var v=custom.value.trim().slice(0,20);if(v){if(all.indexOf(v)<0)all.push(v);if(tags.indexOf(v)<0)tags.push(v);custom.value="";drawTags();}}});
-  var pad=el("div",{class:"pad"},el("h2",{text:isNew?"Nouveau plat":"Modifier le plat"}),pick,el("label",{text:"Nom du plat"}),name,el("label",{text:"Étiquettes"}),tg,custom,el("label",{text:"Temps"}),time,el("label",{text:"Notes"}),notes,el("label",{text:"Lien de la recette"}),link);
+  var sg=el("div",{class:"tags"});
+  var allS=SIDES.concat(sides.filter(function(t){return SIDES.indexOf(t)<0}));
+  function drawSides(){sg.replaceChildren();allS.forEach(function(t){sg.appendChild(el("button",{type:"button",class:"chip"+(sides.indexOf(t)>=0?" on":""),text:t,onclick:function(){var i=sides.indexOf(t);if(i>=0)sides.splice(i,1);else sides.push(t);drawSides();}}))});}
+  drawSides();
+  var customSide=el("input",{class:"f",placeholder:"Autre accompagnement + Entr\u00e9e"});
+  customSide.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();var v=customSide.value.trim().slice(0,24);if(v){if(allS.indexOf(v)<0)allS.push(v);if(sides.indexOf(v)<0)sides.push(v);customSide.value="";drawSides();}}});
+  var pad=el("div",{class:"pad"},el("h2",{text:isNew?"Nouveau plat":"Modifier le plat"}),pick,el("label",{text:"Nom du plat"}),name,el("label",{text:"Étiquettes"}),tg,custom,el("label",{text:"Accompagnements possibles"}),sg,customSide,el("label",{text:"Temps"}),time,el("label",{text:"Notes"}),notes,el("label",{text:"Lien de la recette"}),link);
   var row=el("div",{class:"row"});
   row.appendChild(el("button",{class:"btn",text:"Enregistrer",onclick:async function(){
     var n=name.value.trim();if(!n){toast("Donne un nom au plat");return;}
     var l=link.value.trim();if(l&&!/^https:\/\//i.test(l)){toast("Le lien doit commencer par https://");return;}
-    var o={id:p.id,name:n,tags:tags,time:time.value.trim(),notes:notes.value.trim(),link:l,fav:p.fav,photo:photo||"",createdAt:p.createdAt};
+    var o={id:p.id,name:n,tags:tags,sides:sides,time:time.value.trim(),notes:notes.value.trim(),link:l,fav:p.fav,photo:photo||"",createdAt:p.createdAt};
     await save(o);closeSheet();toast(isNew?"Plat ajouté 🎉":"Modifié");}}));
   row.appendChild(el("button",{class:"btn alt",text:"Annuler",onclick:function(){isNew?closeSheet():detail(p)}}));
   pad.appendChild(row);
@@ -206,7 +219,7 @@ function form(p){
 }
 
 function random(){var l=filtered();if(!l.length){toast("Ajoutez d'abord des plats !");return;}
-  var p=l[Math.floor(Math.random()*l.length)];if(l.length>1&&lastRand===p.id){p=l[(l.indexOf(p)+1)%l.length]}lastRand=p.id;detail(p,true);}
+  var p=l[Math.floor(Math.random()*l.length)];if(l.length>1&&lastRand===p.id){p=l[(l.indexOf(p)+1)%l.length]}lastRand=p.id;var sd=p.sides||[];detail(p,true,sd.length?sd[Math.floor(Math.random()*sd.length)]:undefined);}
 
 $("#q").addEventListener("input",function(e){filt.q=e.target.value;render();});
 $("#add").addEventListener("click",function(){form()});
