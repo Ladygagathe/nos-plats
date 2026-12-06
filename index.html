@@ -48,7 +48,7 @@ h1 span{color:var(--acc)}
 .btn.danger{color:#c0392b}
 #ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:5}
 #ov.open{display:flex}
-#sheet{background:var(--bg);width:100%;max-width:560px;max-height:92vh;overflow-y:auto;border-radius:24px 24px 0 0;padding:0 0 calc(20px + env(safe-area-inset-bottom));animation:up .25s ease}
+#sheet{background:var(--bg);width:100%;max-width:560px;max-height:94vh;overflow-y:auto;border-radius:24px 24px 0 0;padding:0 0 calc(20px + env(safe-area-inset-bottom));animation:up .25s ease}
 @keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
 .hero{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;border-radius:24px 24px 0 0;background:linear-gradient(135deg,var(--acc2),var(--acc))}
 .hero.none{display:flex;align-items:center;justify-content:center;font-size:80px}
@@ -57,6 +57,12 @@ h1 span{color:var(--acc)}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .tag{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:13px;color:var(--mute)}
 .tag.side{border-color:var(--acc);color:var(--acc)}
+.steps{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px;scrollbar-width:none}
+.stp{flex:none;border:1px solid var(--line);background:var(--card);color:var(--mute);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}
+.stp.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.stp.done{color:var(--acc);border-color:var(--acc)}
+.chip.big{padding:11px 18px;font-size:16px}
+.nav{position:sticky;bottom:0;display:flex;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%)}
 .notes{white-space:pre-wrap;line-height:1.5;margin:12px 0}
 .row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
 .row .btn{flex:1;min-width:120px}
@@ -155,7 +161,7 @@ function render(){
   if(!l.length){g.appendChild(el("div",{class:"empty"},el("b",{text:"Rien ici"}),"Aucun plat ne correspond à ce filtre."));return;}
   l.forEach(function(p){
     var ph=p.photo?el("img",{class:"ph",src:p.photo,alt:p.name,loading:"lazy"}):el("div",{class:"ph none",text:emo(p)});
-    var meta=[p.time,(p.tags||[])[0]].filter(Boolean).join(" · ");
+    var meta=[(p.tags||[])[0]].filter(Boolean).join(" · ");
     g.appendChild(el("button",{class:"card",onclick:function(){detail(p)}},ph,p.fav?el("div",{class:"heart",text:"❤️"}):null,el("div",{class:"t"},p.name,meta?el("div",{class:"m",text:meta}):null)));
   });
 }
@@ -176,7 +182,7 @@ function compose(p){var s=p.starch||[],v=p.veg||[],c=p.cond||[];
   return r;}
 function detail(p,fromRand,side){
   var hero=p.photo?el("img",{class:"hero",src:p.photo,alt:p.name}):el("div",{class:"hero none",text:emo(p)});
-  var tg=el("div",{class:"tags"});(p.tags||[]).forEach(function(t){tg.appendChild(el("span",{class:"tag",text:t}))});if(p.time)tg.appendChild(el("span",{class:"tag",text:"\u23f1 "+p.time}));
+  var tg=el("div",{class:"tags"});(p.tags||[]).forEach(function(t){tg.appendChild(el("span",{class:"tag",text:t}))});
   var pad=el("div",{class:"pad"},el("h2",{text:side?p.name+" + "+side:p.name}),tg);
   function row2(label,arr){if(arr&&arr.length){var r=el("div",{class:"tags"},el("span",{class:"tag",text:label}));arr.forEach(function(x){r.appendChild(el("span",{class:"tag side",text:x}))});pad.appendChild(r);}}
   row2("F\u00e9culents :",p.starch);row2("L\u00e9gumes & fruits :",p.veg);row2("Condiments :",p.cond);row2("Avec :",p.sides);
@@ -194,50 +200,67 @@ function detail(p,fromRand,side){
 }
 
 function form(p){
-  var isNew=!p;p=Object.assign({id:uid(),name:"",tags:[],time:"",notes:"",link:"",fav:false,photo:"",createdAt:Date.now()},p||{});
-  var tags=(p.tags||[]).slice(),sel={starch:(p.starch||[]).slice(),veg:(p.veg||[]).slice(),cond:(p.cond||[]).slice()},photo=p.photo;
+  var isNew=!p;p=Object.assign({id:uid(),name:"",tags:[],notes:"",link:"",fav:false,photo:"",createdAt:Date.now()},p||{});
+  var tags=(p.tags||[]).slice(),sel={starch:(p.starch||[]).slice(),veg:(p.veg||[]).slice(),cond:(p.cond||[]).slice()},photo=p.photo,step=0;
   var pick=el("label",{class:"pick"});
-  function showPick(){pick.replaceChildren();if(photo)pick.appendChild(el("img",{src:photo,alt:""}));else pick.appendChild(document.createTextNode("📷 Ajouter une photo\n(appareil photo ou galerie)"));
+  function showPick(){pick.replaceChildren();if(photo)pick.appendChild(el("img",{src:photo,alt:""}));else pick.appendChild(document.createTextNode("\ud83d\udcf7 Ajouter une photo\n(appareil photo ou galerie)"));
     var inp=el("input",{type:"file",accept:"image/*"});inp.addEventListener("change",async function(){var f=inp.files&&inp.files[0];if(!f)return;try{photo=await shrink(f);}catch(e){toast("Photo illisible");}showPick();});pick.appendChild(inp);}
   showPick();pick.style.margin="0";
-  var name=el("input",{class:"f",placeholder:"Ex : Lasagnes de mamie",value:p.name});
-  var time=el("input",{class:"f",placeholder:"Ex : 30 min",value:p.time});
-  var notes=el("textarea",{class:"f",placeholder:"Ingrédients, astuces, ce qu'on aime…"});notes.value=p.notes;
-  var link=el("input",{class:"f",type:"url",placeholder:"https://… (optionnel)",value:p.link});
+  var name=el("input",{class:"f",placeholder:"Ex : Merguez",value:p.name});
+  var link=el("input",{class:"f",type:"url",placeholder:"https://\u2026 (optionnel)",value:p.link||""});
+  var notes=el("textarea",{class:"f",placeholder:"Astuces, ce qu'on aime\u2026 (optionnel)"});notes.value=p.notes||"";
   var tg=el("div",{class:"tags"});
   var all=PRESETS.concat(tags.filter(function(t){return PRESETS.indexOf(t)<0}));
-  function drawTags(){tg.replaceChildren();all.forEach(function(t){tg.appendChild(el("button",{type:"button",class:"chip"+(tags.indexOf(t)>=0?" on":""),text:t,onclick:function(){var i=tags.indexOf(t);if(i>=0)tags.splice(i,1);else tags.push(t);drawTags();}}))});}
+  function drawTags(){tg.replaceChildren();all.forEach(function(t){tg.appendChild(el("button",{type:"button",class:"chip big"+(tags.indexOf(t)>=0?" on":""),text:t,onclick:function(){var i=tags.indexOf(t);if(i>=0)tags.splice(i,1);else tags.push(t);drawTags();}}))});}
   drawTags();
-  var custom=el("input",{class:"f",placeholder:"Autre étiquette + Entrée"});
+  var custom=el("input",{class:"f",placeholder:"Autre \u00e9tiquette + Entr\u00e9e"});
   custom.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();var v=custom.value.trim().slice(0,20);if(v){if(all.indexOf(v)<0)all.push(v);if(tags.indexOf(v)<0)tags.push(v);custom.value="";drawTags();}}});
-  var sg=el("div"),box={},cnt={},qin={};
   function pool(k){var a=DEF[k].slice();plats.forEach(function(q){(q[k]||[]).forEach(function(x){if(a.indexOf(x)<0)a.push(x)})});sel[k].forEach(function(x){if(a.indexOf(x)<0)a.push(x)});return a;}
   var items={starch:pool("starch"),veg:pool("veg"),cond:pool("cond")};
   function norm(t){return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")}
-  function drawSides(){GN.forEach(function(g){var k=g[0];box[k].replaceChildren();var q=norm(qin[k].value.trim());
-    items[k].forEach(function(t){if(q&&norm(t).indexOf(q)<0)return;box[k].appendChild(el("button",{type:"button",class:"chip"+(sel[k].indexOf(t)>=0?" on":""),text:t,onclick:function(){var i=sel[k].indexOf(t);if(i>=0)sel[k].splice(i,1);else sel[k].push(t);drawSides();}}))});
-    cnt[k].textContent=g[1]+(sel[k].length?" ("+sel[k].length+" choisi"+(sel[k].length>1?"s":"")+")":"");});}
-  GN.forEach(function(g){var k=g[0];
-    cnt[k]=el("label",{text:g[1]});
-    qin[k]=el("input",{class:"f",placeholder:"Chercher ou ajouter (Entr\u00e9e)",style:"padding:8px 12px;font-size:14px"});
-    qin[k].addEventListener("input",drawSides);
-    qin[k].addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();var v=qin[k].value.trim().slice(0,24);if(!v)return;var ex=items[k].find(function(t){return norm(t)===norm(v)});var t=ex||v;if(!ex)items[k].push(t);if(sel[k].indexOf(t)<0)sel[k].push(t);qin[k].value="";drawSides();}});
-    box[k]=el("div",{class:"tags",style:"max-height:132px;overflow-y:auto"});
-    sg.appendChild(cnt[k]);sg.appendChild(qin[k]);sg.appendChild(box[k]);});
-  drawSides();
-  var pad=el("div",{class:"pad"},el("h2",{text:isNew?"Nouveau plat":"Modifier le plat"}),pick,el("label",{text:"Nom du plat"}),name,el("label",{text:"Étiquettes"}),tg,custom,el("label",{text:"Avec quoi ce plat se mange ? (coche ce qui va avec)"}),sg,el("label",{text:"Temps"}),time,el("label",{text:"Notes"}),notes,el("label",{text:"Lien de la recette"}),link);
-  var row=el("div",{class:"row"});
-  row.appendChild(el("button",{class:"btn",text:"Enregistrer",onclick:async function(){
-    var n=name.value.trim();if(!n){toast("Donne un nom au plat");return;}
-    var l=link.value.trim();if(l&&!/^https:\/\//i.test(l)){toast("Le lien doit commencer par https://");return;}
-    var o={id:p.id,name:n,tags:tags,starch:sel.starch,veg:sel.veg,cond:sel.cond,sides:p.sides||[],time:time.value.trim(),notes:notes.value.trim(),link:l,fav:p.fav,photo:photo||"",createdAt:p.createdAt};
-    await save(o);closeSheet();toast(isNew?"Plat ajouté 🎉":"Modifié");}}));
-  row.appendChild(el("button",{class:"btn alt",text:"Annuler",onclick:function(){isNew?closeSheet():detail(p)}}));
-  pad.appendChild(row);
-  if(!isNew){var d=el("button",{class:"btn alt danger",text:"Supprimer ce plat",style:"width:100%;margin-top:12px",onclick:function(){
-    if(d.dataset.s!=="1"){d.dataset.s="1";d.textContent="Sûr ? Appuie encore pour supprimer";return;}
-    remove(p.id).then(function(){closeSheet();toast("Supprimé")});}});pad.appendChild(d);}
-  openSheet([pad]);
+  var G=[null,["starch","F\u00e9culents","Avec quoi \u00e7a se mange ? Coche tout ce qui peut aller avec ce plat."],["veg","L\u00e9gumes & fruits","Quels l\u00e9gumes ou fruits vont avec ce plat ?"],["cond","Sauces & condiments","Quelles sauces ou condiments aimez-vous avec ?"]];
+  var STEPS=["Plat","F\u00e9culents","L\u00e9gumes","Sauces"];
+  var box={},qin={},cnt={};
+  function drawSides(k){box[k].replaceChildren();var q=norm(qin[k].value.trim());
+    items[k].forEach(function(t){if(q&&norm(t).indexOf(q)<0)return;box[k].appendChild(el("button",{type:"button",class:"chip big"+(sel[k].indexOf(t)>=0?" on":""),text:t,onclick:function(){var i=sel[k].indexOf(t);if(i>=0)sel[k].splice(i,1);else sel[k].push(t);drawSides(k);}}))});
+    cnt[k].textContent=sel[k].length?sel[k].length+" choisi"+(sel[k].length>1?"s":"")+" : "+sel[k].join(", "):"Rien de coch\u00e9 pour l'instant (tu peux passer \u00e0 la suite)";}
+  ["starch","veg","cond"].forEach(function(k){
+    qin[k]=el("input",{class:"f",type:"search",placeholder:"Chercher ou ajouter (Entr\u00e9e)"});
+    qin[k].addEventListener("input",function(){drawSides(k)});
+    qin[k].addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();var v=qin[k].value.trim().slice(0,24);if(!v)return;var ex=items[k].find(function(t){return norm(t)===norm(v)});var t=ex||v;if(!ex)items[k].push(t);if(sel[k].indexOf(t)<0)sel[k].push(t);qin[k].value="";drawSides(k);}});
+    box[k]=el("div",{class:"tags"});cnt[k]=el("div",{class:"note",style:"text-align:left;padding:4px 0 8px"});});
+  function draw(){
+    var pad=el("div",{class:"pad"});
+    var bar=el("div",{class:"steps"});STEPS.forEach(function(t,i){bar.appendChild(el("button",{type:"button",class:"stp"+(i===step?" on":"")+(i<step?" done":""),text:(i+1)+". "+t,onclick:function(){step=i;draw();}}))});
+    pad.appendChild(bar);
+    if(step===0){
+      pad.appendChild(el("h2",{text:isNew?"Nouveau plat":"Modifier le plat"}));
+      pad.appendChild(pick);
+      pad.appendChild(el("label",{text:"Nom du plat"}));pad.appendChild(name);
+      pad.appendChild(el("label",{text:"\u00c9tiquettes"}));pad.appendChild(tg);pad.appendChild(custom);
+      pad.appendChild(el("label",{text:"Lien de la recette"}));pad.appendChild(link);
+      pad.appendChild(el("label",{text:"Notes"}));pad.appendChild(notes);
+      if(!isNew){var d=el("button",{type:"button",class:"btn alt danger",text:"Supprimer ce plat",style:"width:100%;margin-top:16px",onclick:function(){
+        if(d.dataset.s!=="1"){d.dataset.s="1";d.textContent="S\u00fbr ? Appuie encore pour supprimer";return;}
+        remove(p.id).then(function(){closeSheet();toast("Supprim\u00e9")});}});pad.appendChild(d);}
+    }else{
+      var g=G[step],k=g[0];
+      pad.appendChild(el("h2",{text:g[1]}));
+      pad.appendChild(el("div",{class:"note",style:"text-align:left;padding:0 0 10px",text:g[2]}));
+      pad.appendChild(qin[k]);pad.appendChild(cnt[k]);pad.appendChild(box[k]);drawSides(k);
+    }
+    var nav=el("div",{class:"nav"});
+    nav.appendChild(el("button",{type:"button",class:"btn alt",text:step?"\u2039 Retour":"Annuler",onclick:function(){if(step){step--;draw()}else{isNew?closeSheet():detail(p)}}}));
+    nav.appendChild(el("button",{type:"button",class:"btn grow",text:step<3?"Suivant \u203a":"\u2713 Enregistrer",onclick:function(){if(step<3){step++;draw()}else finish()}}));
+    openSheet([pad,nav]);
+  }
+  async function finish(){
+    var n=name.value.trim();if(!n){toast("Donne un nom au plat");step=0;draw();return;}
+    var l=link.value.trim();if(l&&!/^https:\/\//i.test(l)){toast("Le lien doit commencer par https://");step=0;draw();return;}
+    var o={id:p.id,name:n,tags:tags,starch:sel.starch,veg:sel.veg,cond:sel.cond,sides:p.sides||[],notes:notes.value.trim(),link:l,fav:p.fav,photo:photo||"",createdAt:p.createdAt};
+    await save(o);closeSheet();toast(isNew?"Plat ajout\u00e9 \ud83c\udf89":"Modifi\u00e9");
+  }
+  draw();
 }
 
 function random(){var l=filtered();if(!l.length){toast("Ajoutez d'abord des plats !");return;}
