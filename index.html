@@ -89,8 +89,11 @@ textarea.f{min-height:96px;resize:vertical}
 (function(){
 var PRESETS=["Rapide","Réconfort","Léger","Végé","Fête","Pas cher","Pâtes","Viande","Poisson","Dessert"];
 var EMOJI=["🍝","🍕","🥘","🍜","🥗","🍛","🌮","🍲","🥞","🍣"];
-var SIDES=["Frites","Semoule","Riz","Pâtes","Pommes de terre","Purée","Salade","Légumes","Pain"];
-var GROUPS=[["Féculents",["Frites","Riz","Semoule","Pâtes","Pommes de terre","Purée","Pain"]],["Légumes & fruits",["Haricots verts","Salade","Tomates","Carottes","Courgettes","Brocolis","Ratatouille","Poivrons"]],["Condiments & sauces",["Harissa","Mayonnaise","Ketchup","Moutarde","Sauce blanche","Citron","Sauce tomate"]]];
+var DEF={
+starch:["Riz","Frites","Semoule","Pâtes","Pommes de terre","Purée","Pain","Gnocchis","Ravioles","Boulgour","Couscous","Quinoa","Lentilles","Polenta","Tortellinis","Nouilles","Patates douces","Galette de pommes de terre"],
+veg:["Haricots verts","Salade","Tomates","Carottes","Courgettes","Brocolis","Épinards","Poivrons","Aubergines","Champignons","Petits pois","Chou-fleur","Poireaux","Ratatouille","Maïs","Concombre","Avocat","Oignons","Pommes","Ananas","Mangue","Banane plantain"],
+cond:["Harissa","Mayonnaise","Ketchup","Moutarde","Sauce blanche","Citron","Sauce tomate","Sauce samouraï","Sauce algérienne","Sauce barbecue","Pesto","Crème","Fromage râpé","Piment","Persil","Huile d'olive"]};
+var GN=[["starch","Féculents"],["veg","Légumes & fruits"],["cond","Condiments & sauces"]];
 var plats=[], filt={q:"",tag:""}, col=null, mode="local", lastRand=null;
 
 function el(t,a){var e=document.createElement(t);a=a||{};for(var k in a){if(k==="class")e.className=a[k];else if(k==="text")e.textContent=a[k];else if(k.slice(0,2)==="on")e.addEventListener(k.slice(2),a[k]);else e.setAttribute(k,a[k]);}
@@ -141,7 +144,7 @@ function filtered(){var q=filt.q.trim().toLowerCase();
   return plats.filter(function(p){
     if(filt.tag==="❤")return p.fav;
     if(filt.tag&&(p.tags||[]).indexOf(filt.tag)<0)return false;
-    if(q&&(p.name+" "+(p.tags||[]).join(" ")+" "+(p.sides||[]).join(" ")+" "+(p.notes||"")).toLowerCase().indexOf(q)<0)return false;
+    if(q&&(p.name+" "+(p.tags||[]).join(" ")+" "+[].concat(p.starch||[],p.veg||[],p.cond||[],p.sides||[]).join(" ")+" "+(p.notes||"")).toLowerCase().indexOf(q)<0)return false;
     return true;}).sort(function(a,b){return (b.createdAt||0)-(a.createdAt||0)});}
 function render(){
   var ch=$("#chips");ch.replaceChildren();
@@ -162,12 +165,21 @@ function openSheet(nodes){var s=$("#sheet");s.replaceChildren.apply(s,nodes);$("
 function closeSheet(){$("#ov").classList.remove("open");}
 $("#ov").addEventListener("click",function(e){if(e.target.id==="ov")closeSheet()});
 
+function pickOne(a){return a[Math.floor(Math.random()*a.length)]}
+function hasAny(p){return [].concat(p.starch||[],p.veg||[],p.cond||[],p.sides||[]).length>0}
+function compose(p){var s=p.starch||[],v=p.veg||[],c=p.cond||[];
+  if(!s.length&&!v.length&&!c.length){var o=p.sides||[];return o.length?pickOne(o):""}
+  var parts=[];if(s.length)parts.push(pickOne(s));
+  if(v.length&&(!s.length||Math.random()<0.6))parts.push(pickOne(v));
+  var r=parts.join(" + ");
+  if(c.length&&(!parts.length||Math.random()<0.5)){var cc=pickOne(c);r=r?r+" \u00b7 "+cc:cc}
+  return r;}
 function detail(p,fromRand,side){
   var hero=p.photo?el("img",{class:"hero",src:p.photo,alt:p.name}):el("div",{class:"hero none",text:emo(p)});
   var tg=el("div",{class:"tags"});(p.tags||[]).forEach(function(t){tg.appendChild(el("span",{class:"tag",text:t}))});if(p.time)tg.appendChild(el("span",{class:"tag",text:"\u23f1 "+p.time}));
   var pad=el("div",{class:"pad"},el("h2",{text:side?p.name+" + "+side:p.name}),tg);
-  var sd=p.sides||[];
-  if(sd.length){var sr=el("div",{class:"tags"},el("span",{class:"tag",text:"Avec :"}));sd.forEach(function(x){sr.appendChild(el("span",{class:"tag side",text:x}))});pad.appendChild(sr);}
+  function row2(label,arr){if(arr&&arr.length){var r=el("div",{class:"tags"},el("span",{class:"tag",text:label}));arr.forEach(function(x){r.appendChild(el("span",{class:"tag side",text:x}))});pad.appendChild(r);}}
+  row2("F\u00e9culents :",p.starch);row2("L\u00e9gumes & fruits :",p.veg);row2("Condiments :",p.cond);row2("Avec :",p.sides);
   if(p.notes)pad.appendChild(el("div",{class:"notes",text:p.notes}));
   if(p.link&&/^https:\/\//i.test(p.link))pad.appendChild(el("div",{},el("a",{class:"lnk",href:p.link,target:"_blank",rel:"noopener",text:"Voir la recette \u2197"})));
   var row=el("div",{class:"row"});
@@ -175,7 +187,7 @@ function detail(p,fromRand,side){
   row.appendChild(el("button",{class:"btn alt",text:"Modifier",onclick:function(){form(p)}}));
   if(fromRand){
     row.appendChild(el("button",{class:"btn",text:"\ud83c\udfb2 Autre id\u00e9e",onclick:function(){random()}}));
-    if(sd.length>1)row.appendChild(el("button",{class:"btn alt",text:"\ud83d\udd00 Autre accompagnement",onclick:function(){var o=sd.filter(function(x){return x!==side});detail(p,true,o[Math.floor(Math.random()*o.length)])}}));
+    if(hasAny(p))row.appendChild(el("button",{class:"btn alt",text:"\ud83d\udd00 Autre accompagnement",onclick:function(){var n=side,i=0;while(i++<8&&n===side)n=compose(p);detail(p,true,n||undefined)}}));
   }
   row.appendChild(el("button",{class:"btn alt",text:"Fermer",onclick:closeSheet}));
   pad.appendChild(row);openSheet([hero,pad]);
@@ -183,7 +195,7 @@ function detail(p,fromRand,side){
 
 function form(p){
   var isNew=!p;p=Object.assign({id:uid(),name:"",tags:[],time:"",notes:"",link:"",fav:false,photo:"",createdAt:Date.now()},p||{});
-  var tags=(p.tags||[]).slice(),sides=(p.sides||[]).slice(),photo=p.photo;
+  var tags=(p.tags||[]).slice(),sel={starch:(p.starch||[]).slice(),veg:(p.veg||[]).slice(),cond:(p.cond||[]).slice()},photo=p.photo;
   var pick=el("label",{class:"pick"});
   function showPick(){pick.replaceChildren();if(photo)pick.appendChild(el("img",{src:photo,alt:""}));else pick.appendChild(document.createTextNode("📷 Ajouter une photo\n(appareil photo ou galerie)"));
     var inp=el("input",{type:"file",accept:"image/*"});inp.addEventListener("change",async function(){var f=inp.files&&inp.files[0];if(!f)return;try{photo=await shrink(f);}catch(e){toast("Photo illisible");}showPick();});pick.appendChild(inp);}
@@ -198,32 +210,27 @@ function form(p){
   drawTags();
   var custom=el("input",{class:"f",placeholder:"Autre étiquette + Entrée"});
   custom.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();var v=custom.value.trim().slice(0,20);if(v){if(all.indexOf(v)<0)all.push(v);if(tags.indexOf(v)<0)tags.push(v);custom.value="";drawTags();}}});
-  var cur=[];
-  var sg=el("div"),sl=el("div",{class:"tags"});
-  var gItems=GROUPS.map(function(g){return g[1].slice()});
-  function isOn(g,t){return cur.some(function(c){return c.g===g&&c.t===t})}
-  function toggle(g,t){var i=cur.findIndex(function(c){return c.g===g&&c.t===t});if(i>=0)cur.splice(i,1);else cur.push({g:g,t:t});drawSides();}
-  var gInputs=GROUPS.map(function(g,gi){var inp=el("input",{class:"f",placeholder:"Autre\u2026 + Entr\u00e9e",style:"padding:8px 12px;font-size:14px"});
-    inp.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();var v=inp.value.trim().slice(0,24);if(v){if(gItems[gi].indexOf(v)<0)gItems[gi].push(v);if(!isOn(gi,v))cur.push({g:gi,t:v});inp.value="";drawSides();}}});return inp;});
-  function drawSides(){
-    sg.replaceChildren();
-    GROUPS.forEach(function(g,gi){
-      var row=el("div",{class:"tags"});
-      gItems[gi].forEach(function(t){row.appendChild(el("button",{type:"button",class:"chip"+(isOn(gi,t)?" on":""),text:t,onclick:function(){toggle(gi,t)}}))});
-      sg.appendChild(el("label",{text:g[0]}));sg.appendChild(row);sg.appendChild(gInputs[gi]);
-    });
-    sl.replaceChildren();sides.forEach(function(s,i){sl.appendChild(el("button",{type:"button",class:"tag side",text:s+" \u2715",onclick:function(){sides.splice(i,1);drawSides();}}))});
-    addBtn.style.opacity=cur.length?1:.45;
-  }
-  var addBtn=el("button",{type:"button",class:"btn alt",style:"width:100%;margin-top:8px",text:"\u2795 Ajouter cette combinaison",onclick:function(){addCombo()}});
-  function addCombo(){if(!cur.length)return;var base=[],cond=[];GROUPS.forEach(function(g,gi){cur.forEach(function(c){if(c.g===gi)(gi===2?cond:base).push(c.t)})});var v=base.join(" + ");if(cond.length)v+=(v?" \u00b7 ":"")+cond.join(", ");if(sides.indexOf(v)<0)sides.push(v);cur=[];drawSides();}
+  var sg=el("div"),box={},cnt={},qin={};
+  function pool(k){var a=DEF[k].slice();plats.forEach(function(q){(q[k]||[]).forEach(function(x){if(a.indexOf(x)<0)a.push(x)})});sel[k].forEach(function(x){if(a.indexOf(x)<0)a.push(x)});return a;}
+  var items={starch:pool("starch"),veg:pool("veg"),cond:pool("cond")};
+  function norm(t){return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")}
+  function drawSides(){GN.forEach(function(g){var k=g[0];box[k].replaceChildren();var q=norm(qin[k].value.trim());
+    items[k].forEach(function(t){if(q&&norm(t).indexOf(q)<0)return;box[k].appendChild(el("button",{type:"button",class:"chip"+(sel[k].indexOf(t)>=0?" on":""),text:t,onclick:function(){var i=sel[k].indexOf(t);if(i>=0)sel[k].splice(i,1);else sel[k].push(t);drawSides();}}))});
+    cnt[k].textContent=g[1]+(sel[k].length?" ("+sel[k].length+" choisi"+(sel[k].length>1?"s":"")+")":"");});}
+  GN.forEach(function(g){var k=g[0];
+    cnt[k]=el("label",{text:g[1]});
+    qin[k]=el("input",{class:"f",placeholder:"Chercher ou ajouter (Entr\u00e9e)",style:"padding:8px 12px;font-size:14px"});
+    qin[k].addEventListener("input",drawSides);
+    qin[k].addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();var v=qin[k].value.trim().slice(0,24);if(!v)return;var ex=items[k].find(function(t){return norm(t)===norm(v)});var t=ex||v;if(!ex)items[k].push(t);if(sel[k].indexOf(t)<0)sel[k].push(t);qin[k].value="";drawSides();}});
+    box[k]=el("div",{class:"tags",style:"max-height:132px;overflow-y:auto"});
+    sg.appendChild(cnt[k]);sg.appendChild(qin[k]);sg.appendChild(box[k]);});
   drawSides();
-  var pad=el("div",{class:"pad"},el("h2",{text:isNew?"Nouveau plat":"Modifier le plat"}),pick,el("label",{text:"Nom du plat"}),name,el("label",{text:"Étiquettes"}),tg,custom,el("label",{text:"Accompagnements possibles (une ou plusieurs combinaisons)"}),el("div",{class:"note",style:"padding:0 0 6px;text-align:left",text:"Choisis les ingrédients d'une même assiette (féculent, légumes ou fruits, condiments), puis « Ajouter cette combinaison ». Refais-le pour chaque version."}),sg,addBtn,sl,el("label",{text:"Temps"}),time,el("label",{text:"Notes"}),notes,el("label",{text:"Lien de la recette"}),link);
+  var pad=el("div",{class:"pad"},el("h2",{text:isNew?"Nouveau plat":"Modifier le plat"}),pick,el("label",{text:"Nom du plat"}),name,el("label",{text:"Étiquettes"}),tg,custom,el("label",{text:"Avec quoi ce plat se mange ? (coche ce qui va avec)"}),sg,el("label",{text:"Temps"}),time,el("label",{text:"Notes"}),notes,el("label",{text:"Lien de la recette"}),link);
   var row=el("div",{class:"row"});
   row.appendChild(el("button",{class:"btn",text:"Enregistrer",onclick:async function(){
-    addCombo();var n=name.value.trim();if(!n){toast("Donne un nom au plat");return;}
+    var n=name.value.trim();if(!n){toast("Donne un nom au plat");return;}
     var l=link.value.trim();if(l&&!/^https:\/\//i.test(l)){toast("Le lien doit commencer par https://");return;}
-    var o={id:p.id,name:n,tags:tags,sides:sides,time:time.value.trim(),notes:notes.value.trim(),link:l,fav:p.fav,photo:photo||"",createdAt:p.createdAt};
+    var o={id:p.id,name:n,tags:tags,starch:sel.starch,veg:sel.veg,cond:sel.cond,sides:p.sides||[],time:time.value.trim(),notes:notes.value.trim(),link:l,fav:p.fav,photo:photo||"",createdAt:p.createdAt};
     await save(o);closeSheet();toast(isNew?"Plat ajouté 🎉":"Modifié");}}));
   row.appendChild(el("button",{class:"btn alt",text:"Annuler",onclick:function(){isNew?closeSheet():detail(p)}}));
   pad.appendChild(row);
@@ -234,7 +241,7 @@ function form(p){
 }
 
 function random(){var l=filtered();if(!l.length){toast("Ajoutez d'abord des plats !");return;}
-  var p=l[Math.floor(Math.random()*l.length)];if(l.length>1&&lastRand===p.id){p=l[(l.indexOf(p)+1)%l.length]}lastRand=p.id;var sd=p.sides||[];detail(p,true,sd.length?sd[Math.floor(Math.random()*sd.length)]:undefined);}
+  var p=l[Math.floor(Math.random()*l.length)];if(l.length>1&&lastRand===p.id){p=l[(l.indexOf(p)+1)%l.length]}lastRand=p.id;detail(p,true,compose(p)||undefined);}
 
 $("#q").addEventListener("input",function(e){filt.q=e.target.value;render();});
 $("#add").addEventListener("click",function(){form()});
